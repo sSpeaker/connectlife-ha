@@ -396,11 +396,11 @@ class ConnectLifeClimate(ConnectLifeEntity, ClimateEntity):
     async def async_set_fan_mode(self, fan_mode: str) -> None:
         """Set the fan mode."""
         if fan_mode in self.fan_mode_values:
-            await self.async_update_device(dict(self.fan_mode_values[fan_mode]))
+            await self.async_update_device(self.add_target_temperature(dict(self.fan_mode_values[fan_mode])))
         else:
-            await self.async_update_device({
+            await self.async_update_device(self.add_target_temperature({
                 self.target_map[FAN_MODE]: self.fan_mode_reverse_map[fan_mode]
-            })
+            }))
 
     async def async_set_preset_mode(self, preset_mode: str) -> None:
         """Set the preset mode."""

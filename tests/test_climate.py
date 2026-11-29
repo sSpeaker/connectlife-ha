@@ -20,6 +20,7 @@ from custom_components.connectlife.climate import (
 from custom_components.connectlife.const import (
     CONF_DEVICES,
     CONF_TARGET_OVERRIDES,
+    FAN_MODE,
     HVAC_MODE,
     IS_ON,
     SWING_MODE,
@@ -370,6 +371,30 @@ def _target_temperature_climate(target: float | None) -> ConnectLifeClimate:
 
 def test_add_target_temperature_sends_target_within_limits() -> None:
     assert _target_temperature_climate(23).add_target_temperature({"t_power": 1}) == {"t_power": 1, "t_temp": 23}
+
+
+async def test_set_fan_mode_sends_target_temperature() -> None:
+    # Some ACs reset the setpoint to a default when a command omits it.
+    climate = _target_temperature_climate(23)
+    climate.target_map[FAN_MODE] = "t_fan_speed"
+    climate.fan_mode_values = {"auto": {"autoFan": 1, "lowFan": 0}}
+    climate.fan_mode_reverse_map = {"middle_low": 6}
+    requests: list[dict[str, int]] = []
+
+    async def async_update_device(request: dict[str, int]) -> None:
+        requests.append(request)
+
+    climate.async_update_device = async_update_device
+
+    await climate.async_set_fan_mode("middle_low")
+    await climate.async_set_fan_mode("auto")
+
+    assert requests == [
+        {"t_fan_speed": 6, "t_temp": 23},
+        {"autoFan": 1, "lowFan": 0, "t_temp": 23},
+    ]
+    # Sending a mode must not change the mapping.
+    assert climate.fan_mode_values["auto"] == {"autoFan": 1, "lowFan": 0}
 
 
 def test_add_target_temperature_skips_target_outside_limits() -> None:
